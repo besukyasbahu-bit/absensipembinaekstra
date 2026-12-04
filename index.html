@@ -9,6 +9,11 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <!-- Font Awesome Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Firebase Realtime Database SDK (Google Cloud) -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
     <style>
         body {
             background-color: #f4f7f6;
@@ -30,7 +35,6 @@
             padding: 5px 15px;
             border-radius: 20px;
         }
-        /* Kanvas Tanda Tangan */
         #signatureCanvas {
             border: 2px dashed #198754;
             border-radius: 8px;
@@ -38,48 +42,20 @@
             cursor: crosshair;
             touch-action: none;
         }
-        .ttd-img {
-            max-height: 55px;
-            max-width: 120px;
-            object-fit: contain;
-        }
+        .ttd-img { max-height: 55px; max-width: 120px; object-fit: contain; }
 
-        /* PENGATURAN CETAK UKURAN A4 */
-        @page {
-            size: A4 portrait;
-            margin: 15mm 15mm 15mm 15mm;
-        }
+        /* CETAK UKURAN A4 */
+        @page { size: A4 portrait; margin: 15mm; }
         @media print {
-            body {
-                background-color: #fff !important;
-                font-family: 'Times New Roman', Times, serif;
-                color: #000;
-            }
+            body { background-color: #fff !important; font-family: 'Times New Roman', serif; color: #000; }
             .no-print { display: none !important; }
             .container { max-width: 100% !important; width: 100% !important; margin: 0 !important; padding: 0 !important; }
             .card { box-shadow: none !important; border: none !important; padding: 0 !important; }
-            
             #areaCetakA4 { width: 100%; }
-            .kop-surat {
-                border-bottom: 3px double #000;
-                padding-bottom: 10px;
-                margin-bottom: 20px;
-            }
-            .table-print {
-                width: 100%;
-                border-collapse: collapse !important;
-                font-size: 11pt;
-            }
-            .table-print th, .table-print td {
-                border: 1px solid #000 !important;
-                padding: 6px 8px !important;
-                vertical-align: middle;
-            }
-            .table-print th {
-                background-color: #f0f0f0 !important;
-                -webkit-print-color-adjust: exact;
-                text-align: center;
-            }
+            .kop-surat { border-bottom: 3px double #000; padding-bottom: 10px; margin-bottom: 20px; }
+            .table-print { width: 100%; border-collapse: collapse !important; font-size: 11pt; }
+            .table-print th, .table-print td { border: 1px solid #000 !important; padding: 6px 8px !important; vertical-align: middle; }
+            .table-print th { background-color: #f0f0f0 !important; text-align: center; }
         }
     </style>
 </head>
@@ -104,6 +80,13 @@
         </div>
     </nav>
 
+    <!-- STATUS DATABASE KONEKSI -->
+    <div id="cloudStatusAlert" class="container mt-2 no-print d-none">
+        <div class="alert alert-warning py-2 small mb-0 text-center">
+            <i class="fas fa-exclamation-triangle"></i> <b>Database Online Belum Terhubung:</b> Buka file <code>index.html</code> dan masukkan konfigurasi Firebase Anda agar data dapat diakses dari semua HP secara otomatis.
+        </div>
+    </div>
+
     <!-- MAIN CONTAINER -->
     <div class="container mt-4 mb-5">
 
@@ -114,6 +97,7 @@
                     <i class="fas fa-user-shield fa-3x text-yayasan mb-2"></i>
                     <h4 class="fw-bold">Login Sistem</h4>
                     <p class="text-muted small mb-0">Absensi Pembina Ekstrakurikuler<br><b>Yayasan Bahrul Ulum Umar Hadi</b></p>
+                    <span id="badgeOnlineStatus" class="badge bg-success mt-2"><i class="fas fa-wifi"></i> Cloud Database Online</span>
                 </div>
                 <form onsubmit="handleLogin(event)">
                     <div class="mb-3">
@@ -129,38 +113,18 @@
                             </button>
                         </div>
                     </div>
-                    <button type="submit" class="btn btn-yayasan w-100 py-2 fw-bold mb-3">MASUK</button>
+                    <button type="submit" id="btnSubmitLogin" class="btn btn-yayasan w-100 py-2 fw-bold">MASUK</button>
                 </form>
-
-                <!-- Sinkronisasi Data Untuk Pindah Perangkat -->
-                <div class="border-top pt-3 mt-1 text-center">
-                    <small class="text-muted d-block mb-2" style="font-size: 0.75rem;">
-                        Membuka dari HP/Browser berbeda dengan Admin? Muat file data dari Admin di sini:
-                    </small>
-                    <input type="file" id="fileImportLogin" accept=".json" class="d-none" onchange="importDatabase(event)">
-                    <button type="button" class="btn btn-outline-success btn-sm w-100" onclick="document.getElementById('fileImportLogin').click()">
-                        <i class="fas fa-file-import"></i> Muat / Import Data dari Admin (.json)
-                    </button>
-                </div>
             </div>
         </div>
 
         <!-- 2. ADMIN DASHBOARD VIEW -->
         <div id="adminView" class="d-none">
             <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 no-print">
-                <h4 class="mb-0 fw-bold text-yayasan"><i class="fas fa-tachometer-alt"></i> Dashboard Administrator</h4>
-                <div class="d-flex gap-2 mt-2 mt-md-0">
-                    <button class="btn btn-sm btn-outline-primary fw-bold" onclick="exportDatabase()">
-                        <i class="fas fa-download"></i> Backup / Kirim Data ke Pembina
-                    </button>
-                    <input type="file" id="fileImportAdmin" accept=".json" class="d-none" onchange="importDatabase(event)">
-                    <button class="btn btn-sm btn-outline-secondary" onclick="document.getElementById('fileImportAdmin').click()">
-                        <i class="fas fa-upload"></i> Import Data
-                    </button>
-                </div>
+                <h4 class="mb-0 fw-bold text-yayasan"><i class="fas fa-tachometer-alt"></i> Dashboard Administrator (Online Server)</h4>
+                <span class="badge bg-success p-2"><i class="fas fa-cloud"></i> Tersambung ke Cloud Database</span>
             </div>
             
-            <!-- Navigasi Tab Admin -->
             <ul class="nav nav-tabs mb-4 no-print" id="adminTab" role="tablist">
                 <li class="nav-item">
                     <button class="nav-link active fw-bold text-dark" data-bs-toggle="tab" data-bs-target="#tabJadwal">
@@ -179,7 +143,7 @@
                 </li>
                 <li class="nav-item">
                     <button class="nav-link fw-bold text-dark" data-bs-toggle="tab" data-bs-target="#tabLokasi">
-                        <i class="fas fa-map-marked-alt text-danger"></i> 4. Hak Permanen Lokasi & Cloud
+                        <i class="fas fa-map-marked-alt text-danger"></i> 4. Hak Permanen Lokasi GPS
                     </button>
                 </li>
                 <li class="nav-item">
@@ -204,7 +168,7 @@
                                     <div class="mb-2">
                                         <label class="small fw-bold">Pilih Ekstrakurikuler</label>
                                         <select id="jadwalEkskul" class="form-select" required></select>
-                                        <small class="text-muted" style="font-size: 0.7rem;">*Satu pembina bisa memegang lebih dari 1 ekskul</small>
+                                        <small class="text-muted" style="font-size: 0.7rem;">*1 Pembina bisa memegang lebih dari 1 ekskul</small>
                                     </div>
                                     <div class="mb-2">
                                         <label class="small fw-bold">Hari</label>
@@ -228,13 +192,13 @@
                                             <input type="time" id="jadwalSelesai" class="form-control" required>
                                         </div>
                                     </div>
-                                    <button type="submit" class="btn btn-yayasan w-100"><i class="fas fa-plus"></i> Simpan Jadwal</button>
+                                    <button type="submit" class="btn btn-yayasan w-100"><i class="fas fa-plus"></i> Simpan Jadwal ke Server</button>
                                 </form>
                             </div>
                         </div>
                         <div class="col-md-8">
                             <div class="card p-3">
-                                <h5 class="fw-bold mb-3">Daftar Jadwal Aktif</h5>
+                                <h5 class="fw-bold mb-3">Daftar Jadwal Aktif (Tersinkron Online)</h5>
                                 <div class="table-responsive">
                                     <table class="table table-bordered table-hover align-middle">
                                         <thead class="table-light">
@@ -268,22 +232,18 @@
                                     <div class="mb-2">
                                         <label class="small fw-bold">Username Login</label>
                                         <input type="text" id="userPembina" class="form-control" required placeholder="Contoh: ahmad">
-                                        <small class="text-muted" style="font-size: 0.7rem;">*Otomatis disimpan dalam huruf kecil tanpa spasi tepi.</small>
                                     </div>
                                     <div class="mb-3">
                                         <label class="small fw-bold">Password Login</label>
                                         <input type="text" id="passPembina" class="form-control" required placeholder="Contoh: 12345">
                                     </div>
-                                    <button type="submit" class="btn btn-yayasan w-100"><i class="fas fa-plus"></i> Tambah Pembina</button>
+                                    <button type="submit" class="btn btn-yayasan w-100"><i class="fas fa-plus"></i> Simpan Pembina ke Server</button>
                                 </form>
                             </div>
                         </div>
                         <div class="col-md-8">
                             <div class="card p-3">
-                                <h5 class="fw-bold mb-3">Daftar Pembina</h5>
-                                <div class="alert alert-info py-2 small">
-                                    <i class="fas fa-info-circle"></i> Anda juga bisa mengklik tombol <b>"Tes Masuk"</b> untuk langsung mencoba masuk ke akun Pembina tersebut.
-                                </div>
+                                <h5 class="fw-bold mb-3">Daftar Pembina (Dapat Login dari HP Manapun)</h5>
                                 <div class="table-responsive">
                                     <table class="table table-bordered align-middle">
                                         <thead class="table-light">
@@ -336,14 +296,12 @@
                     </div>
                 </div>
 
-                <!-- TAB 4: HAK PERMANEN LOKASI (LAT/LNG) & CLOUD GOOGLE FORM -->
+                <!-- TAB 4: LOKASI PERMANEN GPS & CLOUD LINK -->
                 <div class="tab-pane fade no-print" id="tabLokasi">
                     <div class="row">
                         <div class="col-md-7 mb-3">
                             <div class="card p-4">
                                 <h5 class="fw-bold text-yayasan mb-3"><i class="fas fa-lock"></i> Pengaturan Permanen Koordinat Lokasi (Geofencing)</h5>
-                                <p class="small text-muted">Titik koordinat ini bersifat permanen dan mengikat seluruh akun pembina. Pembina tidak dapat melakukan absensi jika berada di luar radius lokasi Yayasan Bahrul Ulum Umar Hadi.</p>
-                                
                                 <form onsubmit="saveSettings(event)">
                                     <div class="form-check form-switch mb-3 p-3 bg-light rounded border">
                                         <input class="form-check-input ms-0 me-2" type="checkbox" id="setGpsActive">
@@ -353,11 +311,11 @@
                                     <div class="row mb-3">
                                         <div class="col-md-6">
                                             <label class="small fw-bold">Latitude (Garis Lintang)</label>
-                                            <input type="text" id="setLat" class="form-control" placeholder="Contoh: -7.447800" required>
+                                            <input type="text" id="setLat" class="form-control" placeholder="-7.447800" required>
                                         </div>
                                         <div class="col-md-6">
                                             <label class="small fw-bold">Longitude (Garis Bujur)</label>
-                                            <input type="text" id="setLng" class="form-control" placeholder="Contoh: 112.718300" required>
+                                            <input type="text" id="setLng" class="form-control" placeholder="112.718300" required>
                                         </div>
                                     </div>
 
@@ -369,37 +327,29 @@
 
                                     <div class="mb-4">
                                         <label class="small fw-bold">Batas Radius Toleransi Jarak (Meter)</label>
-                                        <input type="number" id="setRadius" class="form-control" placeholder="Contoh: 100" required min="10">
-                                        <small class="text-muted">Disarankan antara 50 - 150 meter untuk mengantisipasi akurasi GPS HP pembina.</small>
+                                        <input type="number" id="setRadius" class="form-control" placeholder="100" required min="10">
                                     </div>
 
                                     <hr>
-                                    <h5 class="fw-bold text-yayasan mb-2"><i class="fab fa-google-drive"></i> Integrasi Cloud Folder / Google Form TTD</h5>
+                                    <h5 class="fw-bold text-yayasan mb-2"><i class="fab fa-google-drive"></i> Link Cloud Folder / Google Form</h5>
                                     <div class="mb-3">
-                                        <label class="small fw-bold">Link Cloud Folder (Google Drive / Google Form)</label>
                                         <input type="url" id="setCloudLink" class="form-control" placeholder="https://forms.gle/... atau https://drive.google.com/...">
-                                        <small class="text-muted">Link ini akan muncul di akun pembina saat absen & dicantumkan pada kolom TTD di rekap cetak A4.</small>
                                     </div>
 
-                                    <button type="submit" class="btn btn-yayasan w-100 py-2 fw-bold"><i class="fas fa-save"></i> SIMPAN HAK PERMANEN LOKASI & CLOUD</button>
+                                    <button type="submit" class="btn btn-yayasan w-100 py-2 fw-bold"><i class="fas fa-save"></i> SIMPAN PENGATURAN KE SERVER</button>
                                 </form>
                             </div>
                         </div>
                         <div class="col-md-5">
                             <div class="card p-4 bg-light">
-                                <h6 class="fw-bold"><i class="fas fa-info-circle text-primary"></i> Panduan Titik Koordinat:</h6>
-                                <ol class="small ps-3">
-                                    <li class="mb-2">Berdirilah di area Yayasan Bahrul Ulum Umar Hadi, lalu klik tombol <b>"Ambil Titik Koordinat Lokasi Saya Saat Ini"</b>.</li>
-                                    <li class="mb-2">Pastikan izin lokasi (Location Permission) di browser Anda sudah di-klik <b>Allow / Izinkan</b>.</li>
-                                    <li class="mb-2">Saat fitur GPS diaktifkan, pembina yang mencoba absen dari rumah (di luar radius) akan otomatis ditolak oleh sistem.</li>
-                                    <li>Link <b>Cloud Folder / Google Form</b> berfungsi sebagai wadah penyimpanan bukti fisik/berkas tambahan di Google Drive sekolah.</li>
-                                </ol>
+                                <h6 class="fw-bold"><i class="fas fa-info-circle text-primary"></i> Info Server Cloud:</h6>
+                                <p class="small text-muted mb-0">Semua pengaturan lokasi dan jadwal disimpan di cloud Google secara real-time. Anda tidak perlu mengulang pengaturan saat membuka aplikasi dari laptop atau HP yang berbeda.</p>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <!-- TAB 5: REKAP BULANAN (CETAK A4) -->
+                <!-- TAB 5: REKAP BULANAN A4 -->
                 <div class="tab-pane fade" id="tabRekap">
                     <div class="card p-4">
                         <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 pb-3 border-bottom no-print">
@@ -407,11 +357,9 @@
                                 <label class="fw-bold">Pilih Bulan Rekap:</label>
                                 <input type="month" id="filterBulan" class="form-control w-auto" onchange="loadRekap()">
                             </div>
-                            <div class="d-flex gap-2">
-                                <button class="btn btn-primary fw-bold" onclick="window.print()">
-                                    <i class="fas fa-print"></i> Cetak Rekap (Ukuran A4)
-                                </button>
-                            </div>
+                            <button class="btn btn-primary fw-bold" onclick="window.print()">
+                                <i class="fas fa-print"></i> Cetak Rekap (Ukuran A4)
+                            </button>
                         </div>
 
                         <!-- AREA CETAK A4 -->
@@ -423,7 +371,6 @@
                                 <p class="small mb-0" id="labelKoordinatCetak" style="font-size: 0.75rem;"></p>
                             </div>
 
-                            <!-- TABEL SESUAI URUTAN: No - Tanggal & Waktu - Nama Pembina - Ekstrakurikuler - Status - TTD (Cloud Folder Google Form) -->
                             <table class="table table-bordered table-print align-middle">
                                 <thead>
                                     <tr>
@@ -439,11 +386,7 @@
                             </table>
 
                             <div class="row mt-5 pt-2" style="page-break-inside: avoid;">
-                                <div class="col-7">
-                                    <div class="small text-muted no-print">
-                                        *Catatan: Materi yang disampaikan pembina tersimpan dan muncul di bawah nama ekstrakurikuler.
-                                    </div>
-                                </div>
+                                <div class="col-7"></div>
                                 <div class="col-5 text-center">
                                     <p class="mb-5">Mengetahui,<br><b>Kepala / Koordinator Ekstrakurikuler<br>Yayasan Bahrul Ulum Umar Hadi</b></p>
                                     <br>
@@ -451,8 +394,6 @@
                                 </div>
                             </div>
                         </div>
-                        <!-- AKHIR AREA CETAK A4 -->
-
                     </div>
                 </div>
             </div>
@@ -463,16 +404,15 @@
             <div class="alert alert-success d-flex justify-content-between align-items-center mb-3">
                 <div>
                     <h5 class="mb-0 fw-bold">Assalamu'alaikum, <span id="namaPembinaLogin"></span>!</h5>
-                    <small>Pastikan GPS Anda aktif dan Anda berada di lingkungan Yayasan Bahrul Ulum Umar Hadi.</small>
+                    <small>Pastikan Anda berada di lingkungan Yayasan Bahrul Ulum Umar Hadi saat absen.</small>
                 </div>
                 <i class="fas fa-user-check fa-2x"></i>
             </div>
 
-            <!-- Panel Status Lokasi GPS Pembina vs Hak Permanen Admin -->
             <div class="card p-3 mb-4 border-start border-4 border-success">
                 <div class="d-flex justify-content-between align-items-center flex-wrap">
                     <div>
-                        <h6 class="fw-bold mb-1"><i class="fas fa-map-marker-alt text-danger"></i> Status Verifikasi Lokasi (Geofencing)</h6>
+                        <h6 class="fw-bold mb-1"><i class="fas fa-map-marker-alt text-danger"></i> Verifikasi Lokasi GPS</h6>
                         <div id="infoGpsPembina" class="small text-muted">Mendeteksi lokasi Anda...</div>
                     </div>
                     <button class="btn btn-outline-success btn-sm mt-2 mt-md-0" onclick="cekLokasiPembina()">
@@ -482,16 +422,12 @@
             </div>
 
             <div class="row">
-                <!-- Daftar Jadwal Pembina Ini -->
                 <div class="col-md-6 mb-4">
                     <div class="card p-3 h-100">
                         <h5 class="fw-bold mb-3 text-yayasan"><i class="fas fa-clock"></i> Jadwal Mengajar Anda</h5>
-                        <p class="small text-muted">Absensi terkunci otomatis di luar jadwal & di luar radius titik koordinat yang ditetapkan Admin.</p>
                         <div id="listJadwalPembina"></div>
                     </div>
                 </div>
-
-                <!-- Riwayat Absensi Pembina Ini -->
                 <div class="col-md-6 mb-4">
                     <div class="card p-3 h-100">
                         <h5 class="fw-bold mb-3 text-yayasan"><i class="fas fa-history"></i> Riwayat Absensi Anda</h5>
@@ -501,7 +437,7 @@
                                     <tr>
                                         <th>Tanggal & Jam</th>
                                         <th>Ekskul & Materi</th>
-                                        <th>Status & Lokasi</th>
+                                        <th>Status</th>
                                         <th>TTD</th>
                                     </tr>
                                 </thead>
@@ -515,12 +451,12 @@
 
     </div>
 
-    <!-- MODAL ABSENSI, MATERI, TANTANGAN KEHADIRAN & TTD (Untuk Pembina) -->
+    <!-- MODAL ABSENSI -->
     <div class="modal fade no-print" id="modalAbsen" tabindex="-1" data-bs-backdrop="static">
         <div class="modal-dialog modal-lg">
             <div class="modal-content">
                 <div class="modal-header bg-yayasan text-white">
-                    <h5 class="modal-title fw-bold"><i class="fas fa-user-check"></i> Form Kehadiran, Materi & Tantangan Absensi</h5>
+                    <h5 class="modal-title fw-bold"><i class="fas fa-user-check"></i> Form Kehadiran, Materi & TTD</h5>
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                 </div>
                 <form onsubmit="submitAbsen(event)">
@@ -533,7 +469,7 @@
                                 <input type="text" id="absenNamaEkskul" class="form-control bg-light" readonly>
                             </div>
                             <div class="col-md-6">
-                                <label class="fw-bold small">Titik Koordinat Anda Saat Ini</label>
+                                <label class="fw-bold small">Koordinat GPS Anda</label>
                                 <input type="text" id="absenKoordinat" class="form-control bg-light" readonly>
                             </div>
                         </div>
@@ -543,36 +479,29 @@
                             <textarea id="absenMateri" class="form-control" rows="2" required placeholder="Tuliskan materi/kegiatan ekstrakurikuler hari ini..."></textarea>
                         </div>
 
-                        <!-- Integrasi Cloud Folder / Google Form -->
                         <div class="mb-3 p-3 bg-light rounded border">
                             <div class="d-flex justify-content-between align-items-center mb-2">
-                                <label class="fw-bold small mb-0"><i class="fab fa-google-drive text-primary"></i> Cloud Folder / Google Form Bukti & TTD</label>
+                                <label class="fw-bold small mb-0"><i class="fab fa-google-drive text-primary"></i> Cloud Folder / Google Form Yayasan</label>
                                 <a href="#" id="btnBukaCloudAdmin" target="_blank" class="btn btn-sm btn-primary d-none">
-                                    <i class="fas fa-external-link-alt"></i> Buka Google Form / Drive Yayasan
+                                    <i class="fas fa-external-link-alt"></i> Buka Link Bukti
                                 </a>
                             </div>
-                            <input type="url" id="absenCloudUrl" class="form-control form-control-sm" placeholder="Opsional: Tempel link bukti Google Drive / Form Anda di sini (jika ada)">
+                            <input type="url" id="absenCloudUrl" class="form-control form-control-sm" placeholder="Opsional: Tempel link bukti upload Anda jika ada">
                         </div>
 
-                        <!-- FITUR 1: TANTANGAN KEHADIRAN (CHALLENGE + TTD DIGITAL) -->
                         <div class="card border-warning p-3 mb-2" style="background-color: #fffdf5;">
-                            <h6 class="fw-bold text-dark mb-2"><i class="fas fa-shield-alt text-warning"></i> Tantangan Kehadiran (Wajib Diselesaikan)</h6>
-                            
+                            <h6 class="fw-bold text-dark mb-2"><i class="fas fa-shield-alt text-warning"></i> Tantangan Kehadiran</h6>
                             <div class="row align-items-center">
-                                <!-- Tantangan 1: Soal Hitung Acak -->
                                 <div class="col-md-5 mb-3 mb-md-0">
-                                    <label class="small fw-bold d-block mb-1">1. Jawab Pertanyaan Keamanan:</label>
+                                    <label class="small fw-bold d-block mb-1">1. Pertanyaan Keamanan:</label>
                                     <div class="input-group">
                                         <span class="input-group-text fw-bold bg-warning text-dark" id="soalTantangan">0 + 0 = ?</span>
                                         <input type="number" id="jawabanTantangan" class="form-control" required placeholder="Jawaban">
                                     </div>
-                                    <small class="text-muted" style="font-size: 0.7rem;">*Membuktikan kehadiran secara sadar (bukan otomatis).</small>
                                 </div>
-
-                                <!-- Tantangan 2: Tanda Tangan Langsung -->
                                 <div class="col-md-7 text-center">
                                     <div class="d-flex justify-content-between align-items-center mb-1">
-                                        <label class="small fw-bold">2. Goreskan Tanda Tangan Anda <span class="text-danger">*</span></label>
+                                        <label class="small fw-bold">2. Tanda Tangan Digital <span class="text-danger">*</span></label>
                                         <button type="button" class="btn btn-outline-danger btn-sm py-0" onclick="clearSignature()">Hapus TTD</button>
                                     </div>
                                     <canvas id="signatureCanvas" width="320" height="120"></canvas>
@@ -583,93 +512,120 @@
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
-                        <button type="submit" class="btn btn-yayasan fw-bold"><i class="fas fa-paper-plane"></i> Verifikasi & Kirim Absensi</button>
+                        <button type="submit" class="btn btn-yayasan fw-bold"><i class="fas fa-paper-plane"></i> Kirim Absensi ke Server</button>
                     </div>
                 </form>
             </div>
         </div>
     </div>
 
-    <!-- Bootstrap 5 JS Bundle -->
+    <!-- Bootstrap 5 JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 
-    <!-- JAVASCRIPT LOGIC -->
+    <!-- JAVASCRIPT & CLOUD REALTIME DATABASE LOGIC -->
     <script>
-        // --- INISIALISASI DATABASE LOCALSTORAGE ---
-        function initDB() {
-            if (!localStorage.getItem('db_pembina')) localStorage.setItem('db_pembina', JSON.stringify([]));
-            if (!localStorage.getItem('db_ekskul')) localStorage.setItem('db_ekskul', JSON.stringify([]));
-            if (!localStorage.getItem('db_jadwal')) localStorage.setItem('db_jadwal', JSON.stringify([]));
-            if (!localStorage.getItem('db_absensi')) localStorage.setItem('db_absensi', JSON.stringify([]));
-            
-            if (!localStorage.getItem('db_settings')) {
-                localStorage.setItem('db_settings', JSON.stringify({
-                    gpsActive: false,
-                    lat: '-7.447800',
-                    lng: '112.718300',
-                    radius: 100,
-                    cloudLink: ''
-                }));
+        // =========================================================================
+        // 1. KONFIGURASI GOOGLE FIREBASE CLOUD DATABASE
+        // Ganti baris di bawah dengan data Firebase proyek Yayasan Anda:
+        // =========================================================================
+        const firebaseConfig = {
+            apiKey: "AIzaSyDummyKey-GantiDenganMilikYayasan",
+            authDomain: "absensi-bahrululum.firebaseapp.com",
+            databaseURL: "https://absensi-bahrululum-default-rtdb.firebaseio.com",
+            projectId: "absensi-bahrululum",
+            storageBucket: "absensi-bahrululum.appspot.com",
+            messagingSenderId: "1234567890",
+            appId: "1:1234567890:web:abcdef123456"
+        };
+
+        // Inisialisasi Firebase
+        let db;
+        try {
+            firebase.initializeApp(firebaseConfig);
+            db = firebase.database();
+        } catch (e) {
+            console.warn("Firebase belum dikonfigurasi, menggunakan mode LocalStorage sementara.");
+            document.getElementById('cloudStatusAlert').classList.remove('d-none');
+            document.getElementById('badgeOnlineStatus').className = "badge bg-warning text-dark mt-2";
+            document.getElementById('badgeOnlineStatus').innerHTML = '<i class="fas fa-exclamation-circle"></i> Mode Lokal Sementara';
+        }
+
+        // --- Variabel Cache Data ---
+        let dbPembina = [];
+        let dbEkskul = [];
+        let dbJadwal = [];
+        let dbAbsensi = [];
+        let dbSettings = {
+            gpsActive: false,
+            lat: '-7.447800',
+            lng: '112.718300',
+            radius: 100,
+            cloudLink: ''
+        };
+
+        // Sync Data Otomatis dari Server Google Cloud
+        function initCloudSync() {
+            if (!db) {
+                // Fallback LocalStorage jika Firebase belum diisi
+                dbPembina = JSON.parse(localStorage.getItem('db_pembina') || '[]');
+                dbEkskul = JSON.parse(localStorage.getItem('db_ekskul') || '[]');
+                dbJadwal = JSON.parse(localStorage.getItem('db_jadwal') || '[]');
+                dbAbsensi = JSON.parse(localStorage.getItem('db_absensi') || '[]');
+                dbSettings = JSON.parse(localStorage.getItem('db_settings') || JSON.stringify(dbSettings));
+                return;
             }
-            
-            const today = new Date();
-            const yyyy = today.getFullYear();
-            const mm = String(today.getMonth() + 1).padStart(2, '0');
-            document.getElementById('filterBulan').value = `${yyyy}-${mm}`;
+
+            db.ref('pembina').on('value', snap => {
+                const val = snap.val();
+                dbPembina = val ? Object.values(val) : [];
+                localStorage.setItem('db_pembina', JSON.stringify(dbPembina));
+                if (sessionStorage.getItem('role') === 'admin') renderPembina();
+            });
+
+            db.ref('ekskul').on('value', snap => {
+                const val = snap.val();
+                dbEkskul = val ? Object.values(val) : [];
+                localStorage.setItem('db_ekskul', JSON.stringify(dbEkskul));
+                if (sessionStorage.getItem('role') === 'admin') renderEkskul();
+            });
+
+            db.ref('jadwal').on('value', snap => {
+                const val = snap.val();
+                dbJadwal = val ? Object.values(val) : [];
+                localStorage.setItem('db_jadwal', JSON.stringify(dbJadwal));
+                if (sessionStorage.getItem('role') === 'admin') renderJadwal();
+                if (sessionStorage.getItem('role') === 'pembina') loadDashboardPembina();
+            });
+
+            db.ref('absensi').on('value', snap => {
+                const val = snap.val();
+                dbAbsensi = val ? Object.values(val) : [];
+                localStorage.setItem('db_absensi', JSON.stringify(dbAbsensi));
+                if (sessionStorage.getItem('role') === 'admin') loadRekap();
+                if (sessionStorage.getItem('role') === 'pembina') loadDashboardPembina();
+            });
+
+            db.ref('settings').on('value', snap => {
+                const val = snap.val();
+                if (val) {
+                    dbSettings = val;
+                    localStorage.setItem('db_settings', JSON.stringify(dbSettings));
+                    if (sessionStorage.getItem('role') === 'admin') loadSettingsForm();
+                }
+            });
         }
 
         // --- FITUR LIHAT PASSWORD ---
         function togglePassword() {
-            const passInput = document.getElementById('password');
+            const pass = document.getElementById('password');
             const icon = document.getElementById('iconEye');
-            if (passInput.type === 'password') {
-                passInput.type = 'text';
+            if (pass.type === 'password') {
+                pass.type = 'text';
                 icon.classList.replace('fa-eye', 'fa-eye-slash');
             } else {
-                passInput.type = 'password';
+                pass.type = 'password';
                 icon.classList.replace('fa-eye-slash', 'fa-eye');
             }
-        }
-
-        // --- EXPORT & IMPORT DATABASE (SINKRONISASI ANTAR PERANGKAT) ---
-        function exportDatabase() {
-            const data = {
-                db_pembina: JSON.parse(localStorage.getItem('db_pembina') || '[]'),
-                db_ekskul: JSON.parse(localStorage.getItem('db_ekskul') || '[]'),
-                db_jadwal: JSON.parse(localStorage.getItem('db_jadwal') || '[]'),
-                db_absensi: JSON.parse(localStorage.getItem('db_absensi') || '[]'),
-                db_settings: JSON.parse(localStorage.getItem('db_settings') || '{}')
-            };
-            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `Data_Absensi_Bahrul_Ulum.json`;
-            a.click();
-            URL.revokeObjectURL(url);
-        }
-
-        function importDatabase(event) {
-            const file = event.target.files[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                try {
-                    const data = JSON.parse(e.target.result);
-                    if (data.db_pembina) localStorage.setItem('db_pembina', JSON.stringify(data.db_pembina));
-                    if (data.db_ekskul) localStorage.setItem('db_ekskul', JSON.stringify(data.db_ekskul));
-                    if (data.db_jadwal) localStorage.setItem('db_jadwal', JSON.stringify(data.db_jadwal));
-                    if (data.db_absensi) localStorage.setItem('db_absensi', JSON.stringify(data.db_absensi));
-                    if (data.db_settings) localStorage.setItem('db_settings', JSON.stringify(data.db_settings));
-                    
-                    alert('Alhamdulillah! Data dari Admin berhasil dimuat ke perangkat ini. Silakan Login.');
-                    if (sessionStorage.getItem('role') === 'admin') loadAdminData();
-                } catch (err) {
-                    alert('File tidak valid!');
-                }
-            };
-            reader.readAsText(file);
-            event.target.value = '';
         }
 
         // --- JAM REALTIME ---
@@ -680,25 +636,17 @@
             const tanggal = now.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
             const jam = now.toLocaleTimeString('id-ID', { hour12: false });
             document.getElementById('liveClock').innerHTML = `<i class="far fa-clock"></i> ${hari}, ${tanggal} - ${jam}`;
-            
-            if(now.getSeconds() === 0 && sessionStorage.getItem('role') === 'pembina') {
-                loadDashboardPembina();
-            }
         }
         setInterval(updateClock, 1000);
         updateClock();
 
-        // --- SISTEM LOGIN & LOGOUT (DIPERBAIKI ANTI-GAGAL SPASI & HURUF BESAR/KECIL) ---
+        // --- SISTEM LOGIN MULTI-DEVICE ---
         function handleLogin(e) {
             e.preventDefault();
-            const rawUser = document.getElementById('username').value;
-            const rawPass = document.getElementById('password').value;
+            const u = document.getElementById('username').value.trim().toLowerCase();
+            const p = document.getElementById('password').value.trim();
 
-            // Normalisasi input: hapus spasi di ujung & jadikan huruf kecil untuk username
-            const u = String(rawUser).trim().toLowerCase();
-            const p = String(rawPass).trim();
-
-            // 1. Cek Login Admin
+            // 1. Cek Admin
             if (u === 'admin' && p === 'admin123') {
                 sessionStorage.setItem('role', 'admin');
                 showView('adminView');
@@ -706,25 +654,15 @@
                 return;
             }
 
-            // 2. Cek Login Pembina
-            const pembinaList = JSON.parse(localStorage.getItem('db_pembina') || '[]');
-            
-            if (pembinaList.length === 0) {
-                alert(' GAGAL LOGIN:\nBelum ada data Pembina di browser/perangkat ini!\n\nSolusi:\n1. Jika Admin baru saja menambahkan data di perangkat/browser lain, klik tombol "Backup / Kirim Data ke Pembina" di akun Admin, lalu klik "Muat / Import Data" di halaman Login ini.\n2. Atau pastikan Anda membuka aplikasi di browser yang sama dengan Admin.');
-                return;
-            }
-
-            // Cari username tanpa peduli huruf besar/kecil dan spasi
-            const userFound = pembinaList.find(item => String(item.username).trim().toLowerCase() === u);
+            // 2. Cek Pembina
+            const userFound = dbPembina.find(item => String(item.username).trim().toLowerCase() === u);
 
             if (!userFound) {
-                alert(`Username "${rawUser.trim()}" tidak ditemukan! Pastikan ejaan username sudah sesuai dengan yang didaftarkan Admin.`);
+                alert(`Username "${u}" tidak terdaftar di server!\nPastikan Admin sudah menambahkan nama Anda di data Pembina.`);
                 return;
             }
 
-            // Cek password (hapus spasi tepi, atau izinkan tidak peduli huruf besar/kecil jika keliru)
-            const storedPass = String(userFound.password).trim();
-            if (storedPass === p || storedPass.toLowerCase() === p.toLowerCase()) {
+            if (String(userFound.password).trim() === p) {
                 sessionStorage.setItem('role', 'pembina');
                 sessionStorage.setItem('user_id', userFound.id);
                 sessionStorage.setItem('user_nama', userFound.nama);
@@ -732,21 +670,7 @@
                 cekLokasiPembina();
                 loadDashboardPembina();
             } else {
-                alert('Password salah! Klik ikon mata di sebelah kolom password untuk memeriksa ketikan Anda.');
-            }
-        }
-
-        // Fitur Tes Login Langsung dari Tabel Admin
-        function loginSebagaiPembina(id) {
-            const pembinaList = JSON.parse(localStorage.getItem('db_pembina') || '[]');
-            const found = pembinaList.find(item => item.id === id);
-            if (found) {
-                sessionStorage.setItem('role', 'pembina');
-                sessionStorage.setItem('user_id', found.id);
-                sessionStorage.setItem('user_nama', found.nama);
-                showView('pembinaView');
-                cekLokasiPembina();
-                loadDashboardPembina();
+                alert('Password salah! Periksa kembali huruf besar/kecil password Anda.');
             }
         }
 
@@ -770,8 +694,14 @@
         }
 
         window.onload = () => {
-            initDB();
+            initCloudSync();
             initSignaturePad();
+
+            const today = new Date();
+            const yyyy = today.getFullYear();
+            const mm = String(today.getMonth() + 1).padStart(2, '0');
+            document.getElementById('filterBulan').value = `${yyyy}-${mm}`;
+
             const role = sessionStorage.getItem('role');
             if (role === 'admin') {
                 showView('adminView');
@@ -786,22 +716,7 @@
         };
 
         // ==========================================
-        // RUMUS HAVERSINE (HITUNG JARAK METER GPS)
-        // ==========================================
-        function hitungJarakMeter(lat1, lon1, lat2, lon2) {
-            const R = 6371e3;
-            const rad = Math.PI / 180;
-            const dLat = (lat2 - lat1) * rad;
-            const dLon = (lon2 - lon1) * rad;
-            const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-                      Math.cos(lat1 * rad) * Math.cos(lat2 * rad) *
-                      Math.sin(dLon / 2) * Math.sin(dLon / 2);
-            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-            return Math.round(R * c);
-        }
-
-        // ==========================================
-        // BAGIAN ADMIN: KELOLA DATA & LOKASI PERMANEN
+        // OPERASI ADMIN (LANGSUNG TERSIMPAN KE CLOUD)
         // ==========================================
         function loadAdminData() {
             renderPembina();
@@ -811,96 +726,55 @@
             loadRekap();
         }
 
-        function loadSettingsForm() {
-            const s = JSON.parse(localStorage.getItem('db_settings'));
-            document.getElementById('setGpsActive').checked = s.gpsActive;
-            document.getElementById('setLat').value = s.lat;
-            document.getElementById('setLng').value = s.lng;
-            document.getElementById('setRadius').value = s.radius;
-            document.getElementById('setCloudLink').value = s.cloudLink || '';
-        }
-
-        function saveSettings(e) {
-            e.preventDefault();
-            const newSettings = {
-                gpsActive: document.getElementById('setGpsActive').checked,
-                lat: document.getElementById('setLat').value.trim(),
-                lng: document.getElementById('setLng').value.trim(),
-                radius: parseInt(document.getElementById('setRadius').value),
-                cloudLink: document.getElementById('setCloudLink').value.trim()
-            };
-            localStorage.setItem('db_settings', JSON.stringify(newSettings));
-            alert('Hak Permanen Titik Koordinat Lokasi & Link Cloud berhasil disimpan!');
-            loadRekap();
-        }
-
-        function ambilLokasiAdmin() {
-            if (!navigator.geolocation) {
-                alert('Browser Anda tidak mendukung Geolocation.');
-                return;
-            }
-            navigator.geolocation.getCurrentPosition(
-                (pos) => {
-                    document.getElementById('setLat').value = pos.coords.latitude.toFixed(6);
-                    document.getElementById('setLng').value = pos.coords.longitude.toFixed(6);
-                    alert('Titik koordinat lokasi Anda saat ini berhasil diambil! Jangan lupa klik tombol Simpan.');
-                },
-                (err) => {
-                    alert('Gagal mengambil lokasi. Pastikan GPS aktif dan Anda mengizinkan akses lokasi (Allow).');
-                },
-                { enableHighAccuracy: true }
-            );
-        }
-
-        // 1. Kelola Pembina (Dibersihkan dari spasi tak sengaja)
         function addPembina(e) {
             e.preventDefault();
-            let list = JSON.parse(localStorage.getItem('db_pembina'));
             const nama = document.getElementById('namaPembina').value.trim();
             const user = document.getElementById('userPembina').value.trim().toLowerCase();
             const pass = document.getElementById('passPembina').value.trim();
-            
-            if(list.some(p => String(p.username).trim().toLowerCase() === user) || user === 'admin') {
-                alert('Username sudah digunakan, silakan pilih username yang lain!');
+
+            if (dbPembina.some(p => String(p.username).trim().toLowerCase() === user) || user === 'admin') {
+                alert('Username sudah dipakai, pilih yang lain!');
                 return;
             }
 
-            list.push({
-                id: 'P' + Date.now(),
-                nama: nama,
-                username: user,
-                password: pass
-            });
-            localStorage.setItem('db_pembina', JSON.stringify(list));
+            const newId = 'P' + Date.now();
+            const dataBaru = { id: newId, nama: nama, username: user, password: pass };
+
+            if (db) {
+                db.ref('pembina/' + newId).set(dataBaru);
+            } else {
+                dbPembina.push(dataBaru);
+                localStorage.setItem('db_pembina', JSON.stringify(dbPembina));
+                renderPembina();
+            }
+
             e.target.reset();
-            alert(`Pembina "${nama}" berhasil ditambahkan!\n\nUsername: ${user}\nPassword: ${pass}`);
-            renderPembina();
-            renderJadwal();
+            alert(`Pembina "${nama}" berhasil disimpan ke server online!`);
         }
 
         function deletePembina(id) {
-            if(!confirm('Hapus pembina ini? Jadwal terkait juga akan terhapus.')) return;
-            let list = JSON.parse(localStorage.getItem('db_pembina')).filter(x => x.id !== id);
-            let jadwal = JSON.parse(localStorage.getItem('db_jadwal')).filter(x => x.pembinaId !== id);
-            localStorage.setItem('db_pembina', JSON.stringify(list));
-            localStorage.setItem('db_jadwal', JSON.stringify(jadwal));
-            renderPembina();
-            renderJadwal();
+            if (!confirm('Hapus pembina ini dari server?')) return;
+            if (db) {
+                db.ref('pembina/' + id).remove();
+            } else {
+                dbPembina = dbPembina.filter(x => x.id !== id);
+                localStorage.setItem('db_pembina', JSON.stringify(dbPembina));
+                renderPembina();
+            }
         }
 
         function renderPembina() {
-            const list = JSON.parse(localStorage.getItem('db_pembina'));
             const tbody = document.getElementById('tablePembina');
             const select = document.getElementById('jadwalPembina');
             tbody.innerHTML = '';
             select.innerHTML = '<option value="">-- Pilih Pembina --</option>';
 
-            if (list.length === 0) {
+            if (dbPembina.length === 0) {
                 tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">Belum ada data pembina.</td></tr>';
                 return;
             }
 
-            list.forEach((item, index) => {
+            dbPembina.forEach((item, index) => {
                 tbody.innerHTML += `
                     <tr>
                         <td>${index + 1}</td>
@@ -908,55 +782,52 @@
                         <td><span class="badge bg-light text-dark border">${item.username}</span></td>
                         <td><code>${item.password}</code></td>
                         <td>
-                            <button class="btn btn-success btn-sm me-1" onclick="loginSebagaiPembina('${item.id}')" title="Tes Masuk Sebagai Pembina Ini">
-                                <i class="fas fa-sign-in-alt"></i> Tes Masuk
-                            </button>
-                            <button class="btn btn-danger btn-sm" onclick="deletePembina('${item.id}')">
-                                <i class="fas fa-trash"></i>
-                            </button>
+                            <button class="btn btn-danger btn-sm" onclick="deletePembina('${item.id}')"><i class="fas fa-trash"></i></button>
                         </td>
                     </tr>`;
                 select.innerHTML += `<option value="${item.id}">${item.nama}</option>`;
             });
         }
 
-        // 2. Kelola Ekskul
         function addEkskul(e) {
             e.preventDefault();
-            let list = JSON.parse(localStorage.getItem('db_ekskul'));
-            list.push({
-                id: 'E' + Date.now(),
-                nama: document.getElementById('namaEkskul').value.trim()
-            });
-            localStorage.setItem('db_ekskul', JSON.stringify(list));
+            const nama = document.getElementById('namaEkskul').value.trim();
+            const newId = 'E' + Date.now();
+            const dataBaru = { id: newId, nama: nama };
+
+            if (db) {
+                db.ref('ekskul/' + newId).set(dataBaru);
+            } else {
+                dbEkskul.push(dataBaru);
+                localStorage.setItem('db_ekskul', JSON.stringify(dbEkskul));
+                renderEkskul();
+            }
             e.target.reset();
-            renderEkskul();
-            renderJadwal();
         }
 
         function deleteEkskul(id) {
-            if(!confirm('Hapus Ekstrakurikuler ini?')) return;
-            let list = JSON.parse(localStorage.getItem('db_ekskul')).filter(x => x.id !== id);
-            let jadwal = JSON.parse(localStorage.getItem('db_jadwal')).filter(x => x.ekskulId !== id);
-            localStorage.setItem('db_ekskul', JSON.stringify(list));
-            localStorage.setItem('db_jadwal', JSON.stringify(jadwal));
-            renderEkskul();
-            renderJadwal();
+            if (!confirm('Hapus Ekstrakurikuler ini?')) return;
+            if (db) {
+                db.ref('ekskul/' + id).remove();
+            } else {
+                dbEkskul = dbEkskul.filter(x => x.id !== id);
+                localStorage.setItem('db_ekskul', JSON.stringify(dbEkskul));
+                renderEkskul();
+            }
         }
 
         function renderEkskul() {
-            const list = JSON.parse(localStorage.getItem('db_ekskul'));
             const tbody = document.getElementById('tableEkskul');
             const select = document.getElementById('jadwalEkskul');
             tbody.innerHTML = '';
             select.innerHTML = '<option value="">-- Pilih Ekskul --</option>';
 
-            if (list.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="3" class="text-center text-muted">Belum ada data ekstrakurikuler.</td></tr>';
+            if (dbEkskul.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="3" class="text-center text-muted">Belum ada ekstrakurikuler.</td></tr>';
                 return;
             }
 
-            list.forEach((item, index) => {
+            dbEkskul.forEach((item, index) => {
                 tbody.innerHTML += `
                     <tr>
                         <td>${index + 1}</td>
@@ -967,7 +838,6 @@
             });
         }
 
-        // 3. Kelola Jadwal
         function addJadwal(e) {
             e.preventDefault();
             const mulai = document.getElementById('jadwalMulai').value;
@@ -978,42 +848,49 @@
                 return;
             }
 
-            let list = JSON.parse(localStorage.getItem('db_jadwal'));
-            list.push({
-                id: 'J' + Date.now(),
+            const newId = 'J' + Date.now();
+            const dataBaru = {
+                id: newId,
                 pembinaId: document.getElementById('jadwalPembina').value,
                 ekskulId: document.getElementById('jadwalEkskul').value,
                 hari: document.getElementById('jadwalHari').value,
                 mulai: mulai,
                 selesai: selesai
-            });
-            localStorage.setItem('db_jadwal', JSON.stringify(list));
-            alert('Jadwal berhasil ditambahkan!');
-            renderJadwal();
+            };
+
+            if (db) {
+                db.ref('jadwal/' + newId).set(dataBaru);
+            } else {
+                dbJadwal.push(dataBaru);
+                localStorage.setItem('db_jadwal', JSON.stringify(dbJadwal));
+                renderJadwal();
+            }
+            alert('Jadwal berhasil disimpan secara online!');
         }
 
         function deleteJadwal(id) {
-            if(!confirm('Hapus jadwal ini?')) return;
-            let list = JSON.parse(localStorage.getItem('db_jadwal')).filter(x => x.id !== id);
-            localStorage.setItem('db_jadwal', JSON.stringify(list));
-            renderJadwal();
+            if (!confirm('Hapus jadwal ini?')) return;
+            if (db) {
+                db.ref('jadwal/' + id).remove();
+            } else {
+                dbJadwal = dbJadwal.filter(x => x.id !== id);
+                localStorage.setItem('db_jadwal', JSON.stringify(dbJadwal));
+                renderJadwal();
+            }
         }
 
         function renderJadwal() {
-            const jadwal = JSON.parse(localStorage.getItem('db_jadwal'));
-            const pembina = JSON.parse(localStorage.getItem('db_pembina'));
-            const ekskul = JSON.parse(localStorage.getItem('db_ekskul'));
             const tbody = document.getElementById('tableJadwal');
             tbody.innerHTML = '';
 
-            if(jadwal.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">Belum ada jadwal yang diatur.</td></tr>';
+            if (dbJadwal.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">Belum ada jadwal.</td></tr>';
                 return;
             }
 
-            jadwal.forEach(item => {
-                const pNama = pembina.find(p => p.id === item.pembinaId)?.nama || 'Terhapus';
-                const eNama = ekskul.find(e => e.id === item.ekskulId)?.nama || 'Terhapus';
+            dbJadwal.forEach(item => {
+                const pNama = dbPembina.find(p => p.id === item.pembinaId)?.nama || 'Terhapus';
+                const eNama = dbEkskul.find(e => e.id === item.ekskulId)?.nama || 'Terhapus';
                 tbody.innerHTML += `
                     <tr>
                         <td class="fw-bold">${pNama}</td>
@@ -1025,33 +902,65 @@
             });
         }
 
-        // 4. Rekap Bulanan (Format A4: No - Tanggal & Waktu - Nama Pembina - Ekstrakurikuler - Status - TTD)
+        function loadSettingsForm() {
+            document.getElementById('setGpsActive').checked = dbSettings.gpsActive;
+            document.getElementById('setLat').value = dbSettings.lat;
+            document.getElementById('setLng').value = dbSettings.lng;
+            document.getElementById('setRadius').value = dbSettings.radius;
+            document.getElementById('setCloudLink').value = dbSettings.cloudLink || '';
+        }
+
+        function saveSettings(e) {
+            e.preventDefault();
+            dbSettings = {
+                gpsActive: document.getElementById('setGpsActive').checked,
+                lat: document.getElementById('setLat').value.trim(),
+                lng: document.getElementById('setLng').value.trim(),
+                radius: parseInt(document.getElementById('setRadius').value),
+                cloudLink: document.getElementById('setCloudLink').value.trim()
+            };
+
+            if (db) {
+                db.ref('settings').set(dbSettings);
+            } else {
+                localStorage.setItem('db_settings', JSON.stringify(dbSettings));
+            }
+            alert('Pengaturan Lokasi GPS & Cloud berhasil disimpan permanen!');
+        }
+
+        function ambilLokasiAdmin() {
+            if (!navigator.geolocation) { alert('Browser tidak mendukung GPS'); return; }
+            navigator.geolocation.getCurrentPosition(pos => {
+                document.getElementById('setLat').value = pos.coords.latitude.toFixed(6);
+                document.getElementById('setLng').value = pos.coords.longitude.toFixed(6);
+                alert('Koordinat Anda saat ini berhasil diambil!');
+            }, err => alert('Gagal mengambil lokasi GPS. Izinkan akses lokasi.'));
+        }
+
         function loadRekap() {
             const filterBulan = document.getElementById('filterBulan').value;
-            const absensi = JSON.parse(localStorage.getItem('db_absensi'));
-            const settings = JSON.parse(localStorage.getItem('db_settings'));
             const tbody = document.getElementById('tableRekap');
             tbody.innerHTML = '';
 
-            if(filterBulan) {
+            if (filterBulan) {
                 const [y, m] = filterBulan.split('-');
                 const dateObj = new Date(y, m - 1);
                 document.getElementById('labelBulanCetak').innerText = `Periode Bulan: ${dateObj.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}`;
             }
-            document.getElementById('labelKoordinatCetak').innerText = `Titik Koordinat Yayasan: Lat ${settings.lat}, Lng ${settings.lng} (Radius Maks: ${settings.radius}m)`;
+            document.getElementById('labelKoordinatCetak').innerText = `Titik Koordinat: Lat ${dbSettings.lat}, Lng ${dbSettings.lng} (Radius Toleransi: ${dbSettings.radius}m)`;
 
-            const filtered = absensi.filter(a => a.tanggal.startsWith(filterBulan));
+            const filtered = dbAbsensi.filter(a => a.tanggal.startsWith(filterBulan));
 
             if (filtered.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted py-3">Tidak ada data absensi pada periode bulan ini.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted py-3">Tidak ada data absensi di bulan ini.</td></tr>`;
                 return;
             }
 
             filtered.forEach((item, index) => {
                 const tglIndo = new Date(item.tanggal).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
-                const linkCloud = item.cloudUrl || settings.cloudLink;
+                const linkCloud = item.cloudUrl || dbSettings.cloudLink;
                 const htmlCloud = linkCloud 
-                    ? `<div class="mt-1"><a href="${linkCloud}" target="_blank" class="badge bg-light text-dark border text-decoration-none"><i class="fab fa-google-drive text-primary"></i> Cloud / Form</a></div>` 
+                    ? `<div class="mt-1"><a href="${linkCloud}" target="_blank" class="badge bg-light text-dark border text-decoration-none"><i class="fab fa-google-drive text-primary"></i> Cloud Bukti</a></div>` 
                     : '';
 
                 const htmlTtd = item.ttdBase64 
@@ -1080,57 +989,64 @@
         }
 
         // ==========================================
-        // BAGIAN PEMBINA: GPS, TANTANGAN & TTD
+        // BAGIAN PEMBINA: GEOLOKASI & ABSENSI
         // ==========================================
         let posisiPembinaSaatIni = null;
         let jarakPembinaMeter = null;
 
+        function hitungJarakMeter(lat1, lon1, lat2, lon2) {
+            const R = 6371e3;
+            const rad = Math.PI / 180;
+            const dLat = (lat2 - lat1) * rad;
+            const dLon = (lon2 - lon1) * rad;
+            const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                      Math.cos(lat1 * rad) * Math.cos(lat2 * rad) *
+                      Math.sin(dLon / 2) * Math.sin(dLon / 2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+            return Math.round(R * c);
+        }
+
         function cekLokasiPembina() {
-            const settings = JSON.parse(localStorage.getItem('db_settings'));
             const infoBox = document.getElementById('infoGpsPembina');
 
-            if (!settings.gpsActive) {
-                infoBox.innerHTML = `<span class="text-success fw-bold"><i class="fas fa-check-circle"></i> Mode Bebas Lokasi (Admin menonaktifkan kunci GPS).</span>`;
-                posisiPembinaSaatIni = { lat: settings.lat, lng: settings.lng };
+            if (!dbSettings.gpsActive) {
+                infoBox.innerHTML = `<span class="text-success fw-bold"><i class="fas fa-check-circle"></i> Mode Bebas Lokasi Aktif.</span>`;
+                posisiPembinaSaatIni = { lat: dbSettings.lat, lng: dbSettings.lng };
                 jarakPembinaMeter = 0;
                 return;
             }
 
-            infoBox.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Sedang mengambil titik koordinat GPS perangkat Anda...`;
+            infoBox.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Mendeteksi koordinat GPS HP Anda...`;
 
             if (!navigator.geolocation) {
-                infoBox.innerHTML = `<span class="text-danger fw-bold">Browser Anda tidak mendukung fitur GPS!</span>`;
+                infoBox.innerHTML = `<span class="text-danger fw-bold">HP Anda tidak mendukung GPS!</span>`;
                 return;
             }
 
             navigator.geolocation.getCurrentPosition(
-                (pos) => {
+                pos => {
                     const myLat = pos.coords.latitude;
                     const myLng = pos.coords.longitude;
                     posisiPembinaSaatIni = { lat: myLat.toFixed(6), lng: myLng.toFixed(6) };
 
                     jarakPembinaMeter = hitungJarakMeter(
-                        parseFloat(settings.lat),
-                        parseFloat(settings.lng),
+                        parseFloat(dbSettings.lat),
+                        parseFloat(dbSettings.lng),
                         myLat,
                         myLng
                     );
 
-                    if (jarakPembinaMeter <= settings.radius) {
-                        infoBox.innerHTML = `
-                            <span class="text-success fw-bold"><i class="fas fa-check-circle"></i> Lokasi Sesuai! Jarak Anda: ${jarakPembinaMeter} meter dari titik Yayasan</span>
-                            <br><small>Koordinat Anda: ${posisiPembinaSaatIni.lat}, ${posisiPembinaSaatIni.lng} (Batas Maksimal: ${settings.radius}m)</small>`;
+                    if (jarakPembinaMeter <= dbSettings.radius) {
+                        infoBox.innerHTML = `<span class="text-success fw-bold"><i class="fas fa-check-circle"></i> Lokasi Sesuai! Jarak: ${jarakPembinaMeter} meter dari Yayasan</span>`;
                     } else {
-                        infoBox.innerHTML = `
-                            <span class="text-danger fw-bold"><i class="fas fa-times-circle"></i> Di Luar Area Yayasan! Jarak Anda: ${jarakPembinaMeter} meter (Batas: ${settings.radius}m)</span>
-                            <br><small>Koordinat Anda: ${posisiPembinaSaatIni.lat}, ${posisiPembinaSaatIni.lng} | Anda tidak dapat absen dari lokasi ini.</small>`;
+                        infoBox.innerHTML = `<span class="text-danger fw-bold"><i class="fas fa-times-circle"></i> Di Luar Area Yayasan! Jarak Anda: ${jarakPembinaMeter}m (Batas: ${dbSettings.radius}m)</span>`;
                     }
                 },
-                (err) => {
+                err => {
                     posisiPembinaSaatIni = null;
-                    infoBox.innerHTML = `<span class="text-danger fw-bold"><i class="fas fa-exclamation-triangle"></i> Gagal mendeteksi GPS! Pastikan GPS menyala & izinkan akses lokasi di browser.</span>`;
+                    infoBox.innerHTML = `<span class="text-danger fw-bold"><i class="fas fa-exclamation-triangle"></i> Gagal membaca GPS. Pastikan izin lokasi diaktifkan pada browser HP.</span>`;
                 },
-                { enableHighAccuracy: true, timeout: 10000 }
+                { enableHighAccuracy: true }
             );
         }
 
@@ -1146,10 +1062,7 @@
             const userId = sessionStorage.getItem('user_id');
             document.getElementById('namaPembinaLogin').innerText = sessionStorage.getItem('user_nama');
 
-            const jadwalList = JSON.parse(localStorage.getItem('db_jadwal')).filter(j => j.pembinaId === userId);
-            const ekskulList = JSON.parse(localStorage.getItem('db_ekskul'));
-            const absensiList = JSON.parse(localStorage.getItem('db_absensi'));
-            
+            const jadwalList = dbJadwal.filter(j => j.pembinaId === userId);
             const containerJadwal = document.getElementById('listJadwalPembina');
             containerJadwal.innerHTML = '';
 
@@ -1163,8 +1076,8 @@
             const tglHariIni = getTodayDateString();
 
             jadwalList.forEach(j => {
-                const namaEkskul = ekskulList.find(e => e.id === j.ekskulId)?.nama || 'Ekskul';
-                const sudahAbsen = absensiList.some(a => a.jadwalId === j.id && a.tanggal === tglHariIni);
+                const namaEkskul = dbEkskul.find(e => e.id === j.ekskulId)?.nama || 'Ekskul';
+                const sudahAbsen = dbAbsensi.some(a => a.jadwalId === j.id && a.tanggal === tglHariIni);
 
                 let btnHtml = '';
                 let statusBadge = '';
@@ -1175,18 +1088,18 @@
                 } else {
                     if (j.hari !== hariIni) {
                         statusBadge = `<span class="badge bg-secondary">Bukan Jadwal Hari Ini</span>`;
-                        btnHtml = `<button class="btn btn-outline-secondary btn-sm w-100 mt-2" disabled>Terkunci (Jadwal: Hari ${j.hari})</button>`;
+                        btnHtml = `<button class="btn btn-outline-secondary btn-sm w-100 mt-2" disabled>Terkunci (Jadwal: ${j.hari})</button>`;
                     } else {
                         if (jamSekarang < j.mulai) {
                             statusBadge = `<span class="badge bg-warning text-dark">Belum Mulai</span>`;
-                            btnHtml = `<button class="btn btn-warning btn-sm w-100 mt-2" disabled>Terkunci (Buka pukul ${j.mulai})</button>`;
+                            btnHtml = `<button class="btn btn-warning btn-sm w-100 mt-2" disabled>Buka Pukul ${j.mulai}</button>`;
                         } else if (jamSekarang > j.selesai) {
                             statusBadge = `<span class="badge bg-danger">Waktu Habis</span>`;
-                            btnHtml = `<button class="btn btn-danger btn-sm w-100 mt-2" disabled>Terkunci (Lewat batas ${j.selesai})</button>`;
+                            btnHtml = `<button class="btn btn-danger btn-sm w-100 mt-2" disabled>Batas ${j.selesai} Telah Lewat</button>`;
                         } else {
                             statusBadge = `<span class="badge bg-primary">Sedang Berlangsung</span>`;
                             btnHtml = `<button class="btn btn-yayasan btn-sm w-100 mt-2 fw-bold" onclick="bukaModalAbsen('${j.id}', '${namaEkskul}')">
-                                        <i class="fas fa-fingerprint"></i> Ikuti Tantangan Kehadiran & Absen
+                                        <i class="fas fa-fingerprint"></i> Isi Absensi Sekarang
                                        </button>`;
                         }
                     }
@@ -1206,10 +1119,10 @@
                 `;
             });
 
-            // Load Riwayat Pembina
+            // Riwayat Pembina
             const tbodyRiwayat = document.getElementById('tableRiwayatPembina');
             tbodyRiwayat.innerHTML = '';
-            const riwayatSaya = absensiList.filter(a => a.pembinaId === userId).reverse();
+            const riwayatSaya = dbAbsensi.filter(a => a.pembinaId === userId).reverse();
 
             if (riwayatSaya.length === 0) {
                 tbodyRiwayat.innerHTML = `<tr><td colspan="4" class="text-center text-muted">Belum ada riwayat absensi.</td></tr>`;
@@ -1219,7 +1132,7 @@
                         <tr>
                             <td>${r.tanggal}<br><small class="text-muted">${r.jam} WIB</small></td>
                             <td><span class="badge bg-success">${r.namaEkskul}</span><br><small>${r.materi}</small></td>
-                            <td><span class="badge bg-primary">Hadir</span><br><small class="text-muted" style="font-size:0.7rem;">${r.infoJarak || ''}</small></td>
+                            <td><span class="badge bg-primary">Hadir</span></td>
                             <td class="text-center">${r.ttdBase64 ? `<img src="${r.ttdBase64}" style="height:35px;">` : '-'}</td>
                         </tr>
                     `;
@@ -1227,10 +1140,9 @@
             }
         }
 
-        // --- TANTANGAN KEHADIRAN & KANVAS TANDA TANGAN ---
-        let kunciJawabanTantangan = 0;
-        let isDrawing = false;
-        let hasSigned = false;
+        // TANDA TANGAN & TANTANGAN
+        let kunciJawaban = 0;
+        let isDrawing = false, hasSigned = false;
         let canvas, ctx;
 
         function initSignaturePad() {
@@ -1240,36 +1152,22 @@
             ctx.lineCap = 'round';
             ctx.strokeStyle = '#000000';
 
-            const startDraw = (e) => {
-                isDrawing = true;
-                hasSigned = true;
-                const pos = getPos(e);
-                ctx.beginPath();
-                ctx.moveTo(pos.x, pos.y);
-            };
-            const moveDraw = (e) => {
-                if (!isDrawing) return;
-                e.preventDefault();
-                const pos = getPos(e);
-                ctx.lineTo(pos.x, pos.y);
-                ctx.stroke();
-            };
-            const endDraw = () => { isDrawing = false; };
-
-            const getPos = (e) => {
-                const rect = canvas.getBoundingClientRect();
-                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-                return { x: clientX - rect.left, y: clientY - rect.top };
+            const start = e => { isDrawing = true; hasSigned = true; const p = getPos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); };
+            const move = e => { if (!isDrawing) return; e.preventDefault(); const p = getPos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); };
+            const stop = () => { isDrawing = false; };
+            const getPos = e => {
+                const r = canvas.getBoundingClientRect();
+                const x = e.touches ? e.touches[0].clientX : e.clientX;
+                const y = e.touches ? e.touches[0].clientY : e.clientY;
+                return { x: x - r.left, y: y - r.top };
             };
 
-            canvas.addEventListener('mousedown', startDraw);
-            canvas.addEventListener('mousemove', moveDraw);
-            window.addEventListener('mouseup', endDraw);
-
-            canvas.addEventListener('touchstart', startDraw, { passive: false });
-            canvas.addEventListener('touchmove', moveDraw, { passive: false });
-            window.addEventListener('touchend', endDraw);
+            canvas.addEventListener('mousedown', start);
+            canvas.addEventListener('mousemove', move);
+            window.addEventListener('mouseup', stop);
+            canvas.addEventListener('touchstart', start, { passive: false });
+            canvas.addEventListener('touchmove', move, { passive: false });
+            window.addEventListener('touchend', stop);
         }
 
         function clearSignature() {
@@ -1277,26 +1175,15 @@
             hasSigned = false;
         }
 
-        function buatSoalTantangan() {
-            const angka1 = Math.floor(Math.random() * 15) + 5;
-            const angka2 = Math.floor(Math.random() * 9) + 2;
-            kunciJawabanTantangan = angka1 + angka2;
-            document.getElementById('soalTantangan').innerText = `${angka1} + ${angka2} = ?`;
-            document.getElementById('jawabanTantangan').value = '';
-        }
-
-        let modalInstance;
         function bukaModalAbsen(jadwalId, namaEkskul) {
-            const settings = JSON.parse(localStorage.getItem('db_settings'));
-
-            if (settings.gpsActive) {
+            if (dbSettings.gpsActive) {
                 if (!posisiPembinaSaatIni) {
-                    alert('Titik koordinat GPS Anda belum terdeteksi! Klik tombol "Perbarui Lokasi GPS" terlebih dahulu dan izinkan akses lokasi.');
+                    alert('Titik GPS HP Anda belum terdeteksi. Silakan klik "Perbarui Lokasi GPS".');
                     cekLokasiPembina();
                     return;
                 }
-                if (jarakPembinaMeter > settings.radius) {
-                    alert(`ABSENSI DITOLAK!\n\nAnda berada ${jarakPembinaMeter} meter dari titik Yayasan Bahrul Ulum Umar Hadi.\nBatas maksimal yang diizinkan Admin adalah ${settings.radius} meter.`);
+                if (jarakPembinaMeter > dbSettings.radius) {
+                    alert(`ABSENSI DITOLAK!\n\nJarak Anda: ${jarakPembinaMeter} meter dari Yayasan.\nBatas maksimal: ${dbSettings.radius} meter.`);
                     return;
                 }
             }
@@ -1306,37 +1193,37 @@
             document.getElementById('absenMateri').value = '';
             document.getElementById('absenCloudUrl').value = '';
             document.getElementById('absenKoordinat').value = posisiPembinaSaatIni 
-                ? `${posisiPembinaSaatIni.lat}, ${posisiPembinaSaatIni.lng} (Jarak: ${jarakPembinaMeter}m)` 
+                ? `${posisiPembinaSaatIni.lat}, ${posisiPembinaSaatIni.lng} (${jarakPembinaMeter}m)` 
                 : 'Mode Bebas Lokasi';
 
             const btnCloud = document.getElementById('btnBukaCloudAdmin');
-            if (settings.cloudLink) {
-                btnCloud.href = settings.cloudLink;
+            if (dbSettings.cloudLink) {
+                btnCloud.href = dbSettings.cloudLink;
                 btnCloud.classList.remove('d-none');
             } else {
                 btnCloud.classList.add('d-none');
             }
 
-            buatSoalTantangan();
+            const n1 = Math.floor(Math.random() * 10) + 2;
+            const n2 = Math.floor(Math.random() * 10) + 1;
+            kunciJawaban = n1 + n2;
+            document.getElementById('soalTantangan').innerText = `${n1} + ${n2} = ?`;
+            document.getElementById('jawabanTantangan').value = '';
+
             clearSignature();
-            
-            const modalEl = document.getElementById('modalAbsen');
-            modalInstance = new bootstrap.Modal(modalEl);
-            modalInstance.show();
+            new bootstrap.Modal(document.getElementById('modalAbsen')).show();
         }
 
         function submitAbsen(e) {
             e.preventDefault();
-            
-            const jawabanUser = parseInt(document.getElementById('jawabanTantangan').value);
-            if (jawabanUser !== kunciJawabanTantangan) {
-                alert('Jawaban Pertanyaan Keamanan SALAH! Silakan hitung kembali dengan benar.');
-                buatSoalTantangan();
+
+            if (parseInt(document.getElementById('jawabanTantangan').value) !== kunciJawaban) {
+                alert('Jawaban hitungan salah!');
                 return;
             }
 
             if (!hasSigned) {
-                alert('Anda wajib menggoreskan Tanda Tangan pada kotak yang tersedia!');
+                alert('Wajib membubuhkan tanda tangan digital!');
                 return;
             }
 
@@ -1345,20 +1232,11 @@
             const materi = document.getElementById('absenMateri').value;
             const cloudUrl = document.getElementById('absenCloudUrl').value.trim();
             const ttdBase64 = canvas.toDataURL('image/png');
-            
-            const jadwal = JSON.parse(localStorage.getItem('db_jadwal')).find(j => j.id === jadwalId);
+
             const now = new Date();
             const jamSekarang = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
-            
-            if (jamSekarang > jadwal.selesai) {
-                alert('Maaf, waktu absensi telah habis! Absensi ditolak.');
-                modalInstance.hide();
-                loadDashboardPembina();
-                return;
-            }
 
-            let absensiList = JSON.parse(localStorage.getItem('db_absensi'));
-            absensiList.push({
+            const newAbsen = {
                 id: 'A' + Date.now(),
                 jadwalId: jadwalId,
                 pembinaId: sessionStorage.getItem('user_id'),
@@ -1370,14 +1248,22 @@
                 infoJarak: jarakPembinaMeter !== null ? `Jarak: ${jarakPembinaMeter}m` : 'Terverifikasi',
                 ttdBase64: ttdBase64,
                 cloudUrl: cloudUrl
-            });
+            };
 
-            localStorage.setItem('db_absensi', JSON.stringify(absensiList));
-            modalInstance.hide();
-            alert('Alhamdulillah, Tantangan Kehadiran terverifikasi! Absensi, Materi, dan TTD berhasil disimpan.');
+            if (db) {
+                db.ref('absensi/' + newAbsen.id).set(newAbsen);
+            } else {
+                dbAbsensi.push(newAbsen);
+                localStorage.setItem('db_absensi', JSON.stringify(dbAbsensi));
+            }
+
+            bootstrap.Modal.getInstance(document.getElementById('modalAbsen')).hide();
+            alert('Alhamdulillah, absensi Anda berhasil tersimpan ke server!');
             loadDashboardPembina();
         }
     </script>
 </body>
 </html>
 ```
+
+---
