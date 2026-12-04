@@ -21,7 +21,7 @@
         .text-yayasan { color: #198754; }
         .btn-yayasan { background-color: #198754; color: white; }
         .btn-yayasan:hover { background-color: #0f5132; color: white; }
-        .login-container { max-width: 450px; margin-top: 60px; }
+        .login-container { max-width: 450px; margin-top: 50px; }
         .card { border: none; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.08); }
         .clock-box {
             font-size: 0.95rem;
@@ -59,9 +59,7 @@
             .container { max-width: 100% !important; width: 100% !important; margin: 0 !important; padding: 0 !important; }
             .card { box-shadow: none !important; border: none !important; padding: 0 !important; }
             
-            #areaCetakA4 {
-                width: 100%;
-            }
+            #areaCetakA4 { width: 100%; }
             .kop-surat {
                 border-bottom: 3px double #000;
                 padding-bottom: 10px;
@@ -115,25 +113,52 @@
                 <div class="text-center mb-4">
                     <i class="fas fa-user-shield fa-3x text-yayasan mb-2"></i>
                     <h4 class="fw-bold">Login Sistem</h4>
-                    <p class="text-muted small">Absensi Pembina Ekstrakurikuler<br><b>Yayasan Bahrul Ulum Umar Hadi</b></p>
+                    <p class="text-muted small mb-0">Absensi Pembina Ekstrakurikuler<br><b>Yayasan Bahrul Ulum Umar Hadi</b></p>
                 </div>
                 <form onsubmit="handleLogin(event)">
                     <div class="mb-3">
                         <label class="form-label fw-bold small">Username</label>
-                        <input type="text" id="username" class="form-control" required placeholder="Masukkan username">
+                        <input type="text" id="username" class="form-control" required placeholder="Masukkan username" autocomplete="off">
                     </div>
                     <div class="mb-3">
                         <label class="form-label fw-bold small">Password</label>
-                        <input type="password" id="password" class="form-control" required placeholder="Masukkan password">
+                        <div class="input-group">
+                            <input type="password" id="password" class="form-control" required placeholder="Masukkan password">
+                            <button class="btn btn-outline-secondary" type="button" onclick="togglePassword()">
+                                <i class="fas fa-eye" id="iconEye"></i>
+                            </button>
+                        </div>
                     </div>
-                    <button type="submit" class="btn btn-yayasan w-100 py-2 fw-bold">MASUK</button>
+                    <button type="submit" class="btn btn-yayasan w-100 py-2 fw-bold mb-3">MASUK</button>
                 </form>
+
+                <!-- Sinkronisasi Data Untuk Pindah Perangkat -->
+                <div class="border-top pt-3 mt-1 text-center">
+                    <small class="text-muted d-block mb-2" style="font-size: 0.75rem;">
+                        Membuka dari HP/Browser berbeda dengan Admin? Muat file data dari Admin di sini:
+                    </small>
+                    <input type="file" id="fileImportLogin" accept=".json" class="d-none" onchange="importDatabase(event)">
+                    <button type="button" class="btn btn-outline-success btn-sm w-100" onclick="document.getElementById('fileImportLogin').click()">
+                        <i class="fas fa-file-import"></i> Muat / Import Data dari Admin (.json)
+                    </button>
+                </div>
             </div>
         </div>
 
         <!-- 2. ADMIN DASHBOARD VIEW -->
         <div id="adminView" class="d-none">
-            <h4 class="mb-3 fw-bold text-yayasan no-print"><i class="fas fa-tachometer-alt"></i> Dashboard Administrator</h4>
+            <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 no-print">
+                <h4 class="mb-0 fw-bold text-yayasan"><i class="fas fa-tachometer-alt"></i> Dashboard Administrator</h4>
+                <div class="d-flex gap-2 mt-2 mt-md-0">
+                    <button class="btn btn-sm btn-outline-primary fw-bold" onclick="exportDatabase()">
+                        <i class="fas fa-download"></i> Backup / Kirim Data ke Pembina
+                    </button>
+                    <input type="file" id="fileImportAdmin" accept=".json" class="d-none" onchange="importDatabase(event)">
+                    <button class="btn btn-sm btn-outline-secondary" onclick="document.getElementById('fileImportAdmin').click()">
+                        <i class="fas fa-upload"></i> Import Data
+                    </button>
+                </div>
+            </div>
             
             <!-- Navigasi Tab Admin -->
             <ul class="nav nav-tabs mb-4 no-print" id="adminTab" role="tablist">
@@ -238,15 +263,16 @@
                                 <form onsubmit="addPembina(event)">
                                     <div class="mb-2">
                                         <label class="small fw-bold">Nama Lengkap</label>
-                                        <input type="text" id="namaPembina" class="form-control" required>
+                                        <input type="text" id="namaPembina" class="form-control" required placeholder="Contoh: Ust. Ahmad">
                                     </div>
                                     <div class="mb-2">
                                         <label class="small fw-bold">Username Login</label>
-                                        <input type="text" id="userPembina" class="form-control" required>
+                                        <input type="text" id="userPembina" class="form-control" required placeholder="Contoh: ahmad">
+                                        <small class="text-muted" style="font-size: 0.7rem;">*Otomatis disimpan dalam huruf kecil tanpa spasi tepi.</small>
                                     </div>
                                     <div class="mb-3">
                                         <label class="small fw-bold">Password Login</label>
-                                        <input type="text" id="passPembina" class="form-control" required>
+                                        <input type="text" id="passPembina" class="form-control" required placeholder="Contoh: 12345">
                                     </div>
                                     <button type="submit" class="btn btn-yayasan w-100"><i class="fas fa-plus"></i> Tambah Pembina</button>
                                 </form>
@@ -255,18 +281,23 @@
                         <div class="col-md-8">
                             <div class="card p-3">
                                 <h5 class="fw-bold mb-3">Daftar Pembina</h5>
-                                <table class="table table-bordered">
-                                    <thead class="table-light">
-                                        <tr>
-                                            <th>No</th>
-                                            <th>Nama Pembina</th>
-                                            <th>Username</th>
-                                            <th>Password</th>
-                                            <th>Aksi</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody id="tablePembina"></tbody>
-                                </table>
+                                <div class="alert alert-info py-2 small">
+                                    <i class="fas fa-info-circle"></i> Anda juga bisa mengklik tombol <b>"Tes Masuk"</b> untuk langsung mencoba masuk ke akun Pembina tersebut.
+                                </div>
+                                <div class="table-responsive">
+                                    <table class="table table-bordered align-middle">
+                                        <thead class="table-light">
+                                            <tr>
+                                                <th>No</th>
+                                                <th>Nama Pembina</th>
+                                                <th>Username</th>
+                                                <th>Password</th>
+                                                <th>Aksi</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="tablePembina"></tbody>
+                                    </table>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -290,7 +321,7 @@
                         <div class="col-md-8">
                             <div class="card p-3">
                                 <h5 class="fw-bold mb-3">Daftar Ekstrakurikuler</h5>
-                                <table class="table table-bordered">
+                                <table class="table table-bordered align-middle">
                                     <thead class="table-light">
                                         <tr>
                                             <th>No</th>
@@ -358,7 +389,7 @@
                             <div class="card p-4 bg-light">
                                 <h6 class="fw-bold"><i class="fas fa-info-circle text-primary"></i> Panduan Titik Koordinat:</h6>
                                 <ol class="small ps-3">
-                                    <li class="mb-2">Buka Google Maps atau berdirilah di area Yayasan Bahrul Ulum Umar Hadi, lalu klik tombol <b>"Ambil Titik Koordinat Lokasi Saya Saat Ini"</b>.</li>
+                                    <li class="mb-2">Berdirilah di area Yayasan Bahrul Ulum Umar Hadi, lalu klik tombol <b>"Ambil Titik Koordinat Lokasi Saya Saat Ini"</b>.</li>
                                     <li class="mb-2">Pastikan izin lokasi (Location Permission) di browser Anda sudah di-klik <b>Allow / Izinkan</b>.</li>
                                     <li class="mb-2">Saat fitur GPS diaktifkan, pembina yang mencoba absen dari rumah (di luar radius) akan otomatis ditolak oleh sistem.</li>
                                     <li>Link <b>Cloud Folder / Google Form</b> berfungsi sebagai wadah penyimpanan bukti fisik/berkas tambahan di Google Drive sekolah.</li>
@@ -371,7 +402,6 @@
                 <!-- TAB 5: REKAP BULANAN (CETAK A4) -->
                 <div class="tab-pane fade" id="tabRekap">
                     <div class="card p-4">
-                        <!-- Panel Kontrol (Tidak ikut tercetak saat diprint) -->
                         <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 pb-3 border-bottom no-print">
                             <div class="d-flex align-items-center gap-2">
                                 <label class="fw-bold">Pilih Bulan Rekap:</label>
@@ -386,7 +416,6 @@
 
                         <!-- AREA CETAK A4 -->
                         <div id="areaCetakA4">
-                            <!-- KOP SURAT YAYASAN -->
                             <div class="text-center kop-surat">
                                 <h4 class="fw-bold mb-0" style="letter-spacing: 1px;">YAYASAN BAHRUL ULUM UMAR HADI</h4>
                                 <h5 class="fw-bold mb-1">LAPORAN REKAPITULASI ABSENSI PEMBINA EKSTRAKURIKULER</h5>
@@ -394,7 +423,7 @@
                                 <p class="small mb-0" id="labelKoordinatCetak" style="font-size: 0.75rem;"></p>
                             </div>
 
-                            <!-- TABEL SESUAI URUTAN PERMINTAAN: No - Tanggal & Waktu - Nama Pembina - Ekstrakurikuler - Status - TTD (Cloud Folder Google Form) -->
+                            <!-- TABEL SESUAI URUTAN: No - Tanggal & Waktu - Nama Pembina - Ekstrakurikuler - Status - TTD (Cloud Folder Google Form) -->
                             <table class="table table-bordered table-print align-middle">
                                 <thead>
                                     <tr>
@@ -409,11 +438,10 @@
                                 <tbody id="tableRekap"></tbody>
                             </table>
 
-                            <!-- Tanda Tangan Pengesahan di Bawah Kertas A4 -->
                             <div class="row mt-5 pt-2" style="page-break-inside: avoid;">
                                 <div class="col-7">
                                     <div class="small text-muted no-print">
-                                        *Catatan: Materi yang disampaikan pembina tersimpan di database dan muncul sebagai sub-info di bawah nama ekskul.
+                                        *Catatan: Materi yang disampaikan pembina tersimpan dan muncul di bawah nama ekstrakurikuler.
                                     </div>
                                 </div>
                                 <div class="col-5 text-center">
@@ -574,10 +602,9 @@
             if (!localStorage.getItem('db_jadwal')) localStorage.setItem('db_jadwal', JSON.stringify([]));
             if (!localStorage.getItem('db_absensi')) localStorage.setItem('db_absensi', JSON.stringify([]));
             
-            // Default Pengaturan Lokasi Permanen Admin
             if (!localStorage.getItem('db_settings')) {
                 localStorage.setItem('db_settings', JSON.stringify({
-                    gpsActive: false, // Default false agar mudah dites pertama kali, Admin bisa mengaktifkan
+                    gpsActive: false,
                     lat: '-7.447800',
                     lng: '112.718300',
                     radius: 100,
@@ -589,6 +616,60 @@
             const yyyy = today.getFullYear();
             const mm = String(today.getMonth() + 1).padStart(2, '0');
             document.getElementById('filterBulan').value = `${yyyy}-${mm}`;
+        }
+
+        // --- FITUR LIHAT PASSWORD ---
+        function togglePassword() {
+            const passInput = document.getElementById('password');
+            const icon = document.getElementById('iconEye');
+            if (passInput.type === 'password') {
+                passInput.type = 'text';
+                icon.classList.replace('fa-eye', 'fa-eye-slash');
+            } else {
+                passInput.type = 'password';
+                icon.classList.replace('fa-eye-slash', 'fa-eye');
+            }
+        }
+
+        // --- EXPORT & IMPORT DATABASE (SINKRONISASI ANTAR PERANGKAT) ---
+        function exportDatabase() {
+            const data = {
+                db_pembina: JSON.parse(localStorage.getItem('db_pembina') || '[]'),
+                db_ekskul: JSON.parse(localStorage.getItem('db_ekskul') || '[]'),
+                db_jadwal: JSON.parse(localStorage.getItem('db_jadwal') || '[]'),
+                db_absensi: JSON.parse(localStorage.getItem('db_absensi') || '[]'),
+                db_settings: JSON.parse(localStorage.getItem('db_settings') || '{}')
+            };
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Data_Absensi_Bahrul_Ulum.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function importDatabase(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    if (data.db_pembina) localStorage.setItem('db_pembina', JSON.stringify(data.db_pembina));
+                    if (data.db_ekskul) localStorage.setItem('db_ekskul', JSON.stringify(data.db_ekskul));
+                    if (data.db_jadwal) localStorage.setItem('db_jadwal', JSON.stringify(data.db_jadwal));
+                    if (data.db_absensi) localStorage.setItem('db_absensi', JSON.stringify(data.db_absensi));
+                    if (data.db_settings) localStorage.setItem('db_settings', JSON.stringify(data.db_settings));
+                    
+                    alert('Alhamdulillah! Data dari Admin berhasil dimuat ke perangkat ini. Silakan Login.');
+                    if (sessionStorage.getItem('role') === 'admin') loadAdminData();
+                } catch (err) {
+                    alert('File tidak valid!');
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
         }
 
         // --- JAM REALTIME ---
@@ -607,12 +688,17 @@
         setInterval(updateClock, 1000);
         updateClock();
 
-        // --- SISTEM LOGIN & LOGOUT ---
+        // --- SISTEM LOGIN & LOGOUT (DIPERBAIKI ANTI-GAGAL SPASI & HURUF BESAR/KECIL) ---
         function handleLogin(e) {
             e.preventDefault();
-            const u = document.getElementById('username').value.trim();
-            const p = document.getElementById('password').value.trim();
+            const rawUser = document.getElementById('username').value;
+            const rawPass = document.getElementById('password').value;
 
+            // Normalisasi input: hapus spasi di ujung & jadikan huruf kecil untuk username
+            const u = String(rawUser).trim().toLowerCase();
+            const p = String(rawPass).trim();
+
+            // 1. Cek Login Admin
             if (u === 'admin' && p === 'admin123') {
                 sessionStorage.setItem('role', 'admin');
                 showView('adminView');
@@ -620,9 +706,40 @@
                 return;
             }
 
-            const pembinaList = JSON.parse(localStorage.getItem('db_pembina'));
-            const found = pembinaList.find(item => item.username === u && item.password === p);
+            // 2. Cek Login Pembina
+            const pembinaList = JSON.parse(localStorage.getItem('db_pembina') || '[]');
+            
+            if (pembinaList.length === 0) {
+                alert(' GAGAL LOGIN:\nBelum ada data Pembina di browser/perangkat ini!\n\nSolusi:\n1. Jika Admin baru saja menambahkan data di perangkat/browser lain, klik tombol "Backup / Kirim Data ke Pembina" di akun Admin, lalu klik "Muat / Import Data" di halaman Login ini.\n2. Atau pastikan Anda membuka aplikasi di browser yang sama dengan Admin.');
+                return;
+            }
 
+            // Cari username tanpa peduli huruf besar/kecil dan spasi
+            const userFound = pembinaList.find(item => String(item.username).trim().toLowerCase() === u);
+
+            if (!userFound) {
+                alert(`Username "${rawUser.trim()}" tidak ditemukan! Pastikan ejaan username sudah sesuai dengan yang didaftarkan Admin.`);
+                return;
+            }
+
+            // Cek password (hapus spasi tepi, atau izinkan tidak peduli huruf besar/kecil jika keliru)
+            const storedPass = String(userFound.password).trim();
+            if (storedPass === p || storedPass.toLowerCase() === p.toLowerCase()) {
+                sessionStorage.setItem('role', 'pembina');
+                sessionStorage.setItem('user_id', userFound.id);
+                sessionStorage.setItem('user_nama', userFound.nama);
+                showView('pembinaView');
+                cekLokasiPembina();
+                loadDashboardPembina();
+            } else {
+                alert('Password salah! Klik ikon mata di sebelah kolom password untuk memeriksa ketikan Anda.');
+            }
+        }
+
+        // Fitur Tes Login Langsung dari Tabel Admin
+        function loginSebagaiPembina(id) {
+            const pembinaList = JSON.parse(localStorage.getItem('db_pembina') || '[]');
+            const found = pembinaList.find(item => item.id === id);
             if (found) {
                 sessionStorage.setItem('role', 'pembina');
                 sessionStorage.setItem('user_id', found.id);
@@ -630,8 +747,6 @@
                 showView('pembinaView');
                 cekLokasiPembina();
                 loadDashboardPembina();
-            } else {
-                alert('Username atau Password salah!');
             }
         }
 
@@ -674,7 +789,7 @@
         // RUMUS HAVERSINE (HITUNG JARAK METER GPS)
         // ==========================================
         function hitungJarakMeter(lat1, lon1, lat2, lon2) {
-            const R = 6371e3; // Radius bumi dalam meter
+            const R = 6371e3;
             const rad = Math.PI / 180;
             const dLat = (lat2 - lat1) * rad;
             const dLon = (lon2 - lon1) * rad;
@@ -696,7 +811,6 @@
             loadRekap();
         }
 
-        // Load & Simpan Pengaturan Lokasi Permanen Admin
         function loadSettingsForm() {
             const s = JSON.parse(localStorage.getItem('db_settings'));
             document.getElementById('setGpsActive').checked = s.gpsActive;
@@ -738,25 +852,28 @@
             );
         }
 
-        // 1. Kelola Pembina
+        // 1. Kelola Pembina (Dibersihkan dari spasi tak sengaja)
         function addPembina(e) {
             e.preventDefault();
             let list = JSON.parse(localStorage.getItem('db_pembina'));
-            const user = document.getElementById('userPembina').value.trim();
+            const nama = document.getElementById('namaPembina').value.trim();
+            const user = document.getElementById('userPembina').value.trim().toLowerCase();
+            const pass = document.getElementById('passPembina').value.trim();
             
-            if(list.some(p => p.username === user) || user === 'admin') {
-                alert('Username sudah digunakan, pilih yang lain!');
+            if(list.some(p => String(p.username).trim().toLowerCase() === user) || user === 'admin') {
+                alert('Username sudah digunakan, silakan pilih username yang lain!');
                 return;
             }
 
             list.push({
                 id: 'P' + Date.now(),
-                nama: document.getElementById('namaPembina').value,
+                nama: nama,
                 username: user,
-                password: document.getElementById('passPembina').value
+                password: pass
             });
             localStorage.setItem('db_pembina', JSON.stringify(list));
             e.target.reset();
+            alert(`Pembina "${nama}" berhasil ditambahkan!\n\nUsername: ${user}\nPassword: ${pass}`);
             renderPembina();
             renderJadwal();
         }
@@ -778,14 +895,26 @@
             tbody.innerHTML = '';
             select.innerHTML = '<option value="">-- Pilih Pembina --</option>';
 
+            if (list.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">Belum ada data pembina.</td></tr>';
+                return;
+            }
+
             list.forEach((item, index) => {
                 tbody.innerHTML += `
                     <tr>
                         <td>${index + 1}</td>
-                        <td>${item.nama}</td>
-                        <td>${item.username}</td>
-                        <td>${item.password}</td>
-                        <td><button class="btn btn-danger btn-sm" onclick="deletePembina('${item.id}')"><i class="fas fa-trash"></i></button></td>
+                        <td class="fw-bold">${item.nama}</td>
+                        <td><span class="badge bg-light text-dark border">${item.username}</span></td>
+                        <td><code>${item.password}</code></td>
+                        <td>
+                            <button class="btn btn-success btn-sm me-1" onclick="loginSebagaiPembina('${item.id}')" title="Tes Masuk Sebagai Pembina Ini">
+                                <i class="fas fa-sign-in-alt"></i> Tes Masuk
+                            </button>
+                            <button class="btn btn-danger btn-sm" onclick="deletePembina('${item.id}')">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </td>
                     </tr>`;
                 select.innerHTML += `<option value="${item.id}">${item.nama}</option>`;
             });
@@ -797,7 +926,7 @@
             let list = JSON.parse(localStorage.getItem('db_ekskul'));
             list.push({
                 id: 'E' + Date.now(),
-                nama: document.getElementById('namaEkskul').value
+                nama: document.getElementById('namaEkskul').value.trim()
             });
             localStorage.setItem('db_ekskul', JSON.stringify(list));
             e.target.reset();
@@ -822,11 +951,16 @@
             tbody.innerHTML = '';
             select.innerHTML = '<option value="">-- Pilih Ekskul --</option>';
 
+            if (list.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="3" class="text-center text-muted">Belum ada data ekstrakurikuler.</td></tr>';
+                return;
+            }
+
             list.forEach((item, index) => {
                 tbody.innerHTML += `
                     <tr>
                         <td>${index + 1}</td>
-                        <td>${item.nama}</td>
+                        <td class="fw-bold">${item.nama}</td>
                         <td><button class="btn btn-danger btn-sm" onclick="deleteEkskul('${item.id}')"><i class="fas fa-trash"></i></button></td>
                     </tr>`;
                 select.innerHTML += `<option value="${item.id}">${item.nama}</option>`;
@@ -1155,7 +1289,6 @@
         function bukaModalAbsen(jadwalId, namaEkskul) {
             const settings = JSON.parse(localStorage.getItem('db_settings'));
 
-            // Validasi Hak Permanen Lokasi GPS Admin
             if (settings.gpsActive) {
                 if (!posisiPembinaSaatIni) {
                     alert('Titik koordinat GPS Anda belum terdeteksi! Klik tombol "Perbarui Lokasi GPS" terlebih dahulu dan izinkan akses lokasi.');
@@ -1176,7 +1309,6 @@
                 ? `${posisiPembinaSaatIni.lat}, ${posisiPembinaSaatIni.lng} (Jarak: ${jarakPembinaMeter}m)` 
                 : 'Mode Bebas Lokasi';
 
-            // Tampilkan tombol link Cloud Folder / Google Form dari Admin jika diatur
             const btnCloud = document.getElementById('btnBukaCloudAdmin');
             if (settings.cloudLink) {
                 btnCloud.href = settings.cloudLink;
@@ -1196,7 +1328,6 @@
         function submitAbsen(e) {
             e.preventDefault();
             
-            // 1. Cek Jawaban Tantangan Kehadiran
             const jawabanUser = parseInt(document.getElementById('jawabanTantangan').value);
             if (jawabanUser !== kunciJawabanTantangan) {
                 alert('Jawaban Pertanyaan Keamanan SALAH! Silakan hitung kembali dengan benar.');
@@ -1204,7 +1335,6 @@
                 return;
             }
 
-            // 2. Cek Tanda Tangan Kanvas
             if (!hasSigned) {
                 alert('Anda wajib menggoreskan Tanda Tangan pada kotak yang tersedia!');
                 return;
@@ -1216,7 +1346,6 @@
             const cloudUrl = document.getElementById('absenCloudUrl').value.trim();
             const ttdBase64 = canvas.toDataURL('image/png');
             
-            // 3. Validasi Ulang Jam
             const jadwal = JSON.parse(localStorage.getItem('db_jadwal')).find(j => j.id === jadwalId);
             const now = new Date();
             const jamSekarang = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
